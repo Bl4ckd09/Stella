@@ -92,33 +92,50 @@ export default function Home() {
     if (!analysis) return;
     setLetterLoading(true);
     setLetter("");
-    const res = await fetch("/api/letter", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ business: analysis.property }),
-    });
-    const reader = res.body?.getReader();
-    const decoder = new TextDecoder();
-    let buf = "";
-    while (reader) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split("\n\n");
-      buf = lines.pop() ?? "";
-      for (const line of lines) {
-        const m = line.match(/^data: (.*)$/s);
-        if (!m) continue;
-        if (m[1] === "[DONE]") continue;
-        try {
-          const obj = JSON.parse(m[1]);
-          if (obj.t) setLetter((prev) => prev + obj.t);
-        } catch {
-          /* ignore */
+    setError(null);
+    let wrote = false;
+    try {
+      const res = await fetch("/api/letter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ business: { ...analysis.property, biz_name: analysis.biz_name } }),
+      });
+      if (!res.ok) {
+        setError("Could not write the claim letter. Please try again.");
+        return;
+      }
+      const reader = res.body?.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      while (reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) {
+          const m = line.match(/^data: (.*)$/s);
+          if (!m) continue;
+          if (m[1] === "[DONE]") continue;
+          try {
+            const obj = JSON.parse(m[1]);
+            if (obj.t) {
+              wrote = true;
+              setLetter((prev) => prev + obj.t);
+            } else if (obj.error) {
+              setError("Could not write the claim letter. Please try again.");
+            }
+          } catch {
+            /* ignore */
+          }
         }
       }
+      if (!wrote) setError("Could not write the claim letter. Please try again.");
+    } catch {
+      setError("Network error — please try again");
+    } finally {
+      setLetterLoading(false);
     }
-    setLetterLoading(false);
   }
 
   const p = analysis?.property;

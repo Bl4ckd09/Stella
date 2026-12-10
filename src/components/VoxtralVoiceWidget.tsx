@@ -23,6 +23,26 @@ interface GatewayEvent {
   recoverable?: boolean;
 }
 
+type BrowserRecognition = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+function browserRecognition(): BrowserRecognition | null {
+  const speechWindow = window as Window & {
+    SpeechRecognition?: new () => BrowserRecognition;
+    webkitSpeechRecognition?: new () => BrowserRecognition;
+  };
+  const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+  return Recognition ? new Recognition() : null;
+}
+
 const labels: Record<VoiceState, string> = {
   idle: "Start voice",
   connecting: "Connecting",
@@ -38,8 +58,11 @@ export default function VoxtralVoiceWidget() {
   const [partial, setPartial] = useState("");
   const [reply, setReply] = useState("Ask Stella what your business can claim.");
   const [text, setText] = useState("");
+  const [mode, setMode] = useState<"gateway" | "browser">("gateway");
 
   const stateRef = useRef<VoiceState>("idle");
+  const modeRef = useRef<"gateway" | "browser">("gateway");
+  const recognitionRef = useRef<BrowserRecognition | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -87,6 +110,9 @@ export default function VoxtralVoiceWidget() {
     muteRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    window.speechSynthesis?.cancel();
     stopPlayback();
     const context = audioContextRef.current;
     audioContextRef.current = null;
@@ -94,6 +120,8 @@ export default function VoxtralVoiceWidget() {
   }
 
   async function stopSession() {
+    modeRef.current = "gateway";
+    setMode("gateway");
     transition("idle");
     setPartial("");
     await cleanupResources();
@@ -210,6 +238,80 @@ export default function VoxtralVoiceWidget() {
     muteRef.current = mute;
   }
 
+  async function askBrowser(value: string) {
+    const spoken = value.trim();
+    if (!spoken) return;
+    recognitionRef.current?.stop();
+    window.speechSynthesis?.cancel();
+    setPartial(spoken);
+    transition("thinking");
+    try {
+      const response = await fetch("/api/voice/browser", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: spoken }),
+      });
+      const data = await response.json() as { spoken_summary?: string };
+      const summary = data.spoken_summary || "I couldn't check that. Try again.";
+      setReply(summary);
+      setPartial("");
+      transition("speaking");
+      const utterance = new SpeechSynthesisUtterance(summary);
+      utterance.lang = "en-GB";
+      utterance.onend = () => {
+        if (modeRef.current !== "browser" || stateRef.current === "idle") return;
+        transition("listening");
+        try {
+          recognitionRef.current?.start();
+        } catch {
+          // Recognition is already running.
+        }
+      };
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setReply("I couldn't check that. Try again.");
+      transition("listening");
+    }
+  }
+
+  async function startBrowserVoice() {
+    modeRef.current = "browser";
+    setMode("browser");
+    transition("listening");
+    setReply("Say the business name and postcode. You can also type it.");
+    const recognition = browserRecognition();
+    if (!recognition) {
+      setReply("This browser has no microphone speech. Type the business name and postcode.");
+      return;
+    }
+    recognition.lang = "en-GB";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript || "";
+      if (transcript.trim()) void askBrowser(transcript);
+    };
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        setReply("Microphone access is off. Type the business name and postcode.");
+      }
+    };
+    recognition.onend = () => {
+      if (modeRef.current !== "browser" || stateRef.current !== "listening" || recognitionRef.current !== recognition) return;
+      try {
+        recognition.start();
+      } catch {
+        // Recognition is already running.
+      }
+    };
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      setReply("Microphone access is off. Type the business name and postcode.");
+    }
+  }
+
   async function startSession() {
     if (stateRef.current !== "idle" && stateRef.current !== "error") return;
     await cleanupResources();
@@ -224,6 +326,12 @@ export default function VoxtralVoiceWidget() {
       audioContextRef.current = context;
       await context.resume();
       const response = await fetch("/api/voice/session", { method: "POST", signal: abort.signal });
+      if (response.status === 503) {
+        await context.close().catch(() => undefined);
+        if (audioContextRef.current === context) audioContextRef.current = null;
+        await startBrowserVoice();
+        return;
+      }
       if (!response.ok) throw new Error("Voice session could not start");
       const session = await response.json() as SessionResponse;
       if (abort.signal.aborted) return;
@@ -278,6 +386,12 @@ export default function VoxtralVoiceWidget() {
   function submitText(event: FormEvent) {
     event.preventDefault();
     const value = text.trim();
+    if (modeRef.current === "browser") {
+      if (!value) return;
+      setText("");
+      void askBrowser(value);
+      return;
+    }
     const socket = socketRef.current;
     if (!value || !socket || socket.readyState !== WebSocket.OPEN) return;
     stopPlayback();
@@ -294,7 +408,9 @@ export default function VoxtralVoiceWidget() {
   }
 
   const sessionActive = state !== "idle" && state !== "error";
-  const canSend = sessionActive && state !== "connecting" && socketRef.current?.readyState === WebSocket.OPEN;
+  const canSend = mode === "browser"
+    ? state === "listening" || state === "speaking"
+    : sessionActive && state !== "connecting" && socketRef.current?.readyState === WebSocket.OPEN;
 
   return (
     <aside className={`voice-widget ${open ? "open" : ""}`} aria-label="Stella voice assistant">

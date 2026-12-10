@@ -4,6 +4,7 @@
  * the deterministic engine and reproduced verbatim — the LLM only writes prose.
  */
 import { NextRequest } from "next/server";
+import { draftClaimLetter, letterStream } from "@/lib/claimLetter";
 import { streamChatResponse } from "@/lib/llm";
 import { clampStr, clampArr } from "@/lib/sanitize";
 
@@ -28,5 +29,10 @@ export async function POST(req: NextRequest) {
     `Borough: ${clampStr(business.borough, 80)}. RV: £${Math.round(rv).toLocaleString("en-GB")}. ` +
     `Relief: ${findingLines}. Include UARN. End with [Your name].`;
 
-  return streamChatResponse(prompt);
+  const fallback = draftClaimLetter(business);
+  try {
+    return letterStream(streamChatResponse(prompt), fallback);
+  } catch {
+    return letterStream(new Response(""), fallback);
+  }
 }
