@@ -75,6 +75,17 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // Name and postcode are both required, like the web form: a name alone can match the
+  // wrong business (e.g. "souls food" alone matched an unrelated Tower Hamlets office).
+  if (!businessName || !postcode) {
+    return NextResponse.json({
+      found: false,
+      spoken_summary: !postcode
+        ? "Thanks. What's the postcode of the business? That makes sure I find the right property."
+        : "Thanks. And what's the name of the business?",
+    });
+  }
+
   let biz: BusinessResult | undefined;
   let council: Awaited<ReturnType<typeof boroughContact>> = null;
 

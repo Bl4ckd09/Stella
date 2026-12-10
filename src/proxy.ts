@@ -9,6 +9,12 @@ const WINDOW_MS = 60_000;
 const API_LIMIT = 30; // per IP/min for browser-facing API
 const VOICE_LIMIT = 120; // /api/voice-lookup is secret-gated → allow more
 const AGENTS_LIMIT = 600; // the Mission Control console ticks the loop frequently (same-origin)
+// AI drafting routes call a paid model on every request. Portfolio-demo limits (Sun, 2026-12-10).
+const AI_PATHS = ["/api/letter", "/api/grant-application", "/api/voice-letter"];
+const AI_PER_MIN = 3;
+const AI_PER_DAY_PER_IP = 10;
+const AI_PER_DAY_GLOBAL = 100;
+const DAY_MS = 86_400_000;
 
 function forbidden(reason: string) {
   return new NextResponse(JSON.stringify({ error: reason }), {
@@ -66,6 +72,24 @@ export function proxy(req: NextRequest) {
       status: 429,
       headers: { "content-type": "application/json", "retry-after": String(rl.retryAfterSec) },
     });
+  }
+
+  // 1b) Paid AI drafts: tighter per-IP limits plus a global daily cap.
+  // ponytail: in-memory per serverless instance, so the global cap is per instance;
+  // move the counter to Supabase or Vercel KV if traffic ever spreads across many instances.
+  if (AI_PATHS.includes(path) && req.method === "POST") {
+    const checks = [
+      rateLimit(`${ip}:ai:min`, AI_PER_MIN, WINDOW_MS),
+      rateLimit(`${ip}:ai:day`, AI_PER_DAY_PER_IP, DAY_MS),
+      rateLimit(`global:ai:day`, AI_PER_DAY_GLOBAL, DAY_MS),
+    ];
+    const hit = checks.find((c) => !c.ok);
+    if (hit) {
+      return new NextResponse(JSON.stringify({ error: "rate_limited", detail: "Daily demo limit for AI drafts reached. Try again later." }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": String(hit.retryAfterSec) },
+      });
+    }
   }
 
   // 2) Private console + agent API → operator auth.
