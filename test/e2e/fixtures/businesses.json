@@ -1,0 +1,50 @@
+{
+  "companies": [
+    {
+      "company_number": "FAKE00001",
+      "name": "Pebble Lane Coffee",
+      "postcode": "ZZ99 9ZZ",
+      "status": "active",
+      "date_of_creation": "2020-06-01",
+      "sic1": "56102",
+      "sic2": null,
+      "address": "1 Pebble Lane, Pebbleton"
+    }
+  ],
+  "properties": [
+    {
+      "uarn": "FAKE-0001",
+      "ba_code": "FAKE",
+      "borough": "Pebbleton",
+      "desc_code": null,
+      "desc_text": "Cafe",
+      "sector": "cafe",
+      "rateable_value": 11500,
+      "composite": false,
+      "address": "1 Pebble Lane, London",
+      "postcode": "ZZ99 9ZZ",
+      "scat": null
+    },
+    {
+      "uarn": "FAKE-0002",
+      "ba_code": "FAKE",
+      "borough": "Pebbleton",
+      "desc_code": null,
+      "desc_text": "Cafe",
+      "sector": "cafe",
+      "rateable_value": 8200,
+      "composite": false,
+      "address": "2 Pebble Lane, London",
+      "postcode": "ZZ99 9ZZ",
+      "scat": null
+    }
+  ],
+  "boroughs": [
+    {
+      "borough": "pebbleton",
+      "apply_url": "http://127.0.0.1:3200/",
+      "email": "rates@pebbleton.example",
+      "phone": "0000 000 0000"
+    }
+  ]
+}
