@@ -65,6 +65,7 @@ function buildBusiness(m: VoaRow): BusinessResult {
 
 /** Best-effort LSOA enrichment via postcodes.io (free, no auth). */
 async function resolveLsoa(postcode: string): Promise<string | null> {
+  if (process.env.STELLA_E2E_FIXTURE) return null;
   try {
     const res = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(postcode.trim())}`, {
       signal: AbortSignal.timeout(4000),
