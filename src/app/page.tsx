@@ -290,13 +290,6 @@ export default function Home() {
           )}
         </>
       )}
-
-      <div className="phone-note">
-        <strong>Prefer to call?</strong> Our voice agent, Stella, also answers the phone. Call{" "}
-        <a href="tel:+19452155072"><strong>+1&nbsp;945&nbsp;215&nbsp;5072</strong></a>{" "}
-        and say your business name and postcode — the same engine reads back exactly what you can claim. (Powered by an
-        ElevenLabs voice agent.)
-      </div>
     </div>
   );
 }

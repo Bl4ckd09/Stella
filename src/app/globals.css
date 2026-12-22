@@ -105,9 +105,6 @@ pre.letter { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, M
 .picker-item .addr { font-size: 14px; }
 .spinner { color: var(--muted); font-size: 14px; }
 
-.phone-note { margin-top: 28px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 18px; }
-.phone-note strong { color: var(--text); }
-
 /* ───────────────────────── Stella · Hands-Off HQ ───────────────────────── */
 .hq { max-width: 1320px; margin: 0 auto; padding: 24px 22px 80px; }
 .hq-boot { color: var(--muted); padding: 60px; text-align: center; }
