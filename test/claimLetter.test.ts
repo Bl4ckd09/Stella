@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { draftClaimLetter, letterStream } from "../src/lib/claimLetter";
 
 describe("draftClaimLetter", () => {
@@ -24,12 +24,19 @@ describe("draftClaimLetter", () => {
 
 describe("letterStream", () => {
   it("replaces a model error with the draft", async () => {
-    const upstream = new Response("data: {\"error\":\"openai endpoint http 403\"}\n\ndata: [DONE]\n\n");
-    const res = letterStream(upstream, "Dear council");
-    const text = await res.text();
-    expect(text).toContain("Dear council");
-    expect(text).not.toContain("403");
-    expect(text).toContain("data: [DONE]");
+    const error = "openai endpoint http 403";
+    const event = `data: ${JSON.stringify({ error })}\n\n`;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const upstream = new Response(`${event}${event}data: [DONE]\n\n`);
+      const text = await letterStream(upstream, "Dear council").text();
+      expect(text).toContain("Dear council");
+      expect(text).not.toContain(error);
+      expect(text).toContain("data: [DONE]");
+      expect(log).toHaveBeenCalledExactlyOnceWith("[letter] model failed:", error);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("keeps model text when the model writes", async () => {
