@@ -14,8 +14,10 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { bizProfile } from "@/lib/bizProfile";
+import { buildClaimLetterPrompt } from "@/lib/claimLetter";
 import { boroughContact, logLookup } from "@/lib/db";
 import { chat } from "@/lib/llm";
+import { clampArr, clampStr } from "@/lib/sanitize";
 import { sendSms, normalizePhone } from "@/lib/sms";
 import type { BusinessResult } from "@/lib/lookup";
 
@@ -28,20 +30,16 @@ function gbp(n: number): string {
 
 type Council = Awaited<ReturnType<typeof boroughContact>>;
 
-async function buildLetter(biz: BusinessResult, council: Council): Promise<string> {
-  const findingLines = biz.findings
+async function buildLetter(biz: BusinessResult, businessName: string): Promise<string> {
+  const findingLines = clampArr<BusinessResult["findings"][number]>(biz.findings, 12)
     .filter((f) => f.annual_value > 0)
-    .map((f) => `- ${f.headline}: ${gbp(f.annual_value)} per year`)
+    .map((f) => `- ${clampStr(f.headline, 120)}: ${gbp(f.annual_value)} per year`)
     .join("\n");
   const prompt =
-    `Write a professional, ready-to-send email UNDER 110 WORDS from the owner of a ` +
-    `small business to their local council claiming business rates relief. ` +
-    `Plain text only — no markdown, no subject line. ` +
-    `Start directly with "Dear Business Rates Team," and end with "[Your name]". ` +
-    `Premises address: ${biz.address}. UARN: ${biz.uarn}. Borough: ${biz.borough}. ` +
-    `Rateable value: ${gbp(biz.rateable_value)}. ` +
-    `Relief being claimed:\n${findingLines}\n` +
-    `Reproduce every figure exactly as written above and include the UARN.`;
+    `Write a professional, ready-to-send email UNDER 110 WORDS. ` +
+    `Plain text only. No markdown, no subject line. ` +
+    `Start directly with "Dear Business Rates Team," and end with "[Your name]".\n` +
+    buildClaimLetterPrompt(biz, businessName, findingLines);
   return chat(prompt);
 }
 
@@ -97,7 +95,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const letter = await buildLetter(biz, council);
+  const letter = await buildLetter(biz, businessName);
   const dest = council?.email ? `email it to ${council.email}` : "email it to your council";
   const sms =
     `Stella — your business rates claim letter for ${biz.address}, ${biz.postcode}. ` +
