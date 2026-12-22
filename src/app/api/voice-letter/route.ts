@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
   const letter = await buildLetter(biz, businessName);
   const dest = council?.email ? `email it to ${council.email}` : "email it to your council";
   const sms =
-    `Stella — your business rates claim letter for ${biz.address}, ${biz.postcode}. ` +
+    `Rateback: your business rates claim letter for ${biz.address}, ${biz.postcode}. ` +
     `Add your name and ${dest}:\n\n${letter}`;
 
   const result = await sendSms(toPhone, sms);

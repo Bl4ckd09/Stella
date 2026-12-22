@@ -1,4 +1,6 @@
-# Stella - Unclaimed Business Money Engine
+# Rateback - Unclaimed Business Money Engine
+
+Formerly Stella, the name it won "Built in London" under. Stella is now the voice agent's name.
 
 Finds unclaimed **Small Business Rate Relief** and grants for London small
 businesses. Three channels share one deterministic engine: web lookup, phone

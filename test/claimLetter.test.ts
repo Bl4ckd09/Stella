@@ -4,6 +4,7 @@ import { POST as webLetter } from "../src/app/api/letter/route";
 import { POST as voiceLetter } from "../src/app/api/voice-letter/route";
 import { buildClaimLetterPrompt, draftClaimLetter, letterStream } from "../src/lib/claimLetter";
 import { chat, streamChatResponse } from "@/lib/llm";
+import { sendSms } from "@/lib/sms";
 
 const property = vi.hoisted(() => ({
   name: "Shop and premises",
@@ -79,6 +80,7 @@ describe("letter routes", () => {
       body: JSON.stringify({ business_name: businessName, postcode: property.postcode, to_phone: "+447700900123" }),
     }));
     expect(await response.json()).toMatchObject({ sent: true });
+    expect(sendSms).toHaveBeenCalledWith("+447700900123", expect.stringMatching(/^Rateback: /));
     const prompt = vi.mocked(chat).mock.calls[0][0];
     expect(prompt).toContain(buildClaimLetterPrompt(property, businessName, voiceFindings));
     expect(prompt).toContain("UNDER 110 WORDS");

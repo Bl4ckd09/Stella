@@ -143,7 +143,7 @@ export default function Home() {
   return (
     <div className="wrap">
       <div className="hero">
-        <h1>Stella</h1>
+        <h1>Rateback</h1>
         <p>
           <span className="big">£317m</span> in Small Business Rate Relief goes unclaimed in London every year.
           Enter your business to see what you can claim.
@@ -292,7 +292,7 @@ export default function Home() {
       )}
 
       <div className="phone-note">
-        <strong>Prefer to call?</strong> Stella also answers the phone. Call{" "}
+        <strong>Prefer to call?</strong> Our voice agent, Stella, also answers the phone. Call{" "}
         <a href="tel:+19452155072"><strong>+1&nbsp;945&nbsp;215&nbsp;5072</strong></a>{" "}
         and say your business name and postcode — the same engine reads back exactly what you can claim. (Powered by an
         ElevenLabs voice agent.)
