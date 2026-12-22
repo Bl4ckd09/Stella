@@ -12,7 +12,6 @@ import { companiesByName, companiesByPostcode, boroughContact, normPostcode, typ
 import { nameScore, nameToSector, sicToSector } from "./sectors";
 
 const POSTCODE_RE = /^[A-Z]{1,2}\d{1,2}[A-Z]?\s*\d[A-Z]{2}$/i;
-const CURRENT_YEAR = 2026;
 
 export interface BizProfileInput {
   name: string;
@@ -66,10 +65,13 @@ function applySectorOverride(prop: BusinessResult, sector: string): BusinessResu
   };
 }
 
-function ageFromCreation(created?: string | null): number | null {
-  if (!created) return null;
-  const year = parseInt(created.slice(0, 4), 10);
-  return Number.isFinite(year) ? CURRENT_YEAR - year : null;
+export function ageFromCreation(created?: string | null): number | null {
+  if (created?.length !== 10) return null;
+  const uk = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(created);
+  const iso = uk ? `${uk[3]}-${uk[2]}-${uk[1]}` : created;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || new Date(iso).toJSON()?.slice(0, 10) !== iso) return null;
+  const age = new Date().getFullYear() - Number(iso.slice(0, 4));
+  return age >= 0 ? age : null;
 }
 
 export async function bizProfile(input: BizProfileInput): Promise<BizProfileResult> {

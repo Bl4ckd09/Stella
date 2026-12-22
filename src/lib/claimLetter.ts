@@ -44,6 +44,7 @@ export function letterStream(upstream: Response, fallback: string): Response {
     async start(controller) {
       const send = (obj: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
       let text = "";
+      let loggedError = false;
       const reader = upstream.body?.getReader();
       let buf = "";
       if (reader) {
@@ -58,7 +59,14 @@ export function letterStream(upstream: Response, fallback: string): Response {
             const m = line.match(/^data: (.*)$/s);
             if (!m || m[1] === "[DONE]") continue;
             try {
-              const obj = JSON.parse(m[1]) as { t?: string };
+              const obj = JSON.parse(m[1]) as { t?: string; error?: unknown };
+              if (typeof obj.error === "string") {
+                if (!loggedError) {
+                  console.error("[letter] model failed:", obj.error);
+                  loggedError = true;
+                }
+                continue;
+              }
               if (obj.t) {
                 text += obj.t;
                 send({ t: obj.t });
