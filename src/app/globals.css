@@ -41,6 +41,16 @@ a { color: var(--accent); }
 
 .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .form-row .grow { flex: 1 1 240px; }
+.lookup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.lookup-actions .ghost:disabled { opacity: 0.5; cursor: default; }
+.example-note { margin: 8px 0 0; }
+
+.guide { line-height: 1.5; }
+.guide h2 { margin: 0 0 8px; font-size: 20px; }
+.guide h3 { margin: 16px 0 4px; font-size: 16px; }
+.guide ol, .guide ul { margin: 0; padding-inline-start: 22px; }
+.guide li + li { margin-top: 6px; }
+.guide p { margin: 0; }
 
 label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
 
