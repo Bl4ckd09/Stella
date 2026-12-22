@@ -162,23 +162,23 @@ export function matchGrants(input: MatchGrantsInput): GrantMatch[] {
     });
   }
 
-  // ── 3. London Growth Hub ─────────────────────────────────────────────────────
-  const lghReasons = [`${name || "Your business"} qualifies as a London SME with < 250 employees`];
+  // ── 3. Grow London Local ─────────────────────────────────────────────────────
+  const gllReasons = [`${name || "Your business"} qualifies as a London SME with < 250 employees`];
   if (rv > 0 && rv < 51000) {
-    lghReasons.push(`RV £${fmt0(rv)} confirms SME scale (advisers will match further grants)`);
+    gllReasons.push(`RV £${fmt0(rv)} confirms SME scale (advisers will match further grants)`);
   }
   if (age && age > 2) {
-    lghReasons.push(`At ${age0(age)} years trading, growth advisory is the most relevant entry point`);
+    gllReasons.push(`At ${age0(age)} years trading, growth advisory is the most relevant entry point`);
   }
   results.push({
-    name: "London Growth Hub: Free Advice + Grant Referral",
+    name: "Grow London Local: Free Advice + Grant Referral",
     funder: "GLA / Mayor of London",
     value: "Free diagnostics + matched grant referral (£10k–£100k+)",
     eligibility: "eligible",
-    match_reasons: lghReasons,
+    match_reasons: gllReasons,
     blockers: [],
-    action: "Register at londongrowthub.co.uk (free, no commitment)",
-    url: "https://www.londongrowthub.co.uk/",
+    action: "Register at growlondonlocal.london (free, no commitment)",
+    url: "https://www.growlondonlocal.london/",
     deadline: "Rolling",
   });
 
@@ -278,26 +278,7 @@ export function matchGrants(input: MatchGrantsInput): GrantMatch[] {
     });
   }
 
-  // ── 8. East London Business Place ────────────────────────────────────────────
-  if (east(b)) {
-    results.push({
-      name: "East London Business Place (ELBP) Grant",
-      funder: "ELBP / GLA",
-      value: "Up to £10,000 + free mentoring",
-      eligibility: "eligible",
-      match_reasons: [
-        `${borough} is within ELBP's priority catchment area`,
-        "Direct grant for local SMEs — no match funding required",
-        `${name || "Your business"} qualifies based on location alone`,
-      ],
-      blockers: [],
-      action: "Apply directly at elbp.co.uk",
-      url: "https://elbp.co.uk/",
-      deadline: "Rolling",
-    });
-  }
-
-  // ── 9. Creative Enterprise Programme ─────────────────────────────────────────
+  // ── 8. Creative Enterprise Programme ─────────────────────────────────────────
   if (isCreative(sic) || s === "leisure") {
     results.push({
       name: "Creative Enterprise Programme",
@@ -315,7 +296,7 @@ export function matchGrants(input: MatchGrantsInput): GrantMatch[] {
     });
   }
 
-  // ── 10. Made Smarter ─────────────────────────────────────────────────────────
+  // ── 9. Made Smarter ──────────────────────────────────────────────────────────
   if (isMfg(sic) || s === "industrial") {
     results.push({
       name: "Made Smarter — Digital Adoption Grant",
@@ -334,7 +315,7 @@ export function matchGrants(input: MatchGrantsInput): GrantMatch[] {
     });
   }
 
-  // ── 11. Retail High Streets ──────────────────────────────────────────────────
+  // ── 10. Retail High Streets ──────────────────────────────────────────────────
   if ((isRetail(sic) || s === "retail") && (deprived(b) || outer(b))) {
     results.push({
       name: "High Streets Heritage Action Zone Grant",
@@ -352,7 +333,7 @@ export function matchGrants(input: MatchGrantsInput): GrantMatch[] {
     });
   }
 
-  // ── 12. Net Zero ─────────────────────────────────────────────────────────────
+  // ── 11. Net Zero ─────────────────────────────────────────────────────────────
   const nzReasons: string[] = [];
   if (["cafe", "pub", "hospitality", "industrial", "retail"].includes(s)) {
     nzReasons.push(`${title(s)} sector has high energy costs — free audit identifies savings`);
@@ -370,8 +351,8 @@ export function matchGrants(input: MatchGrantsInput): GrantMatch[] {
     eligibility: "check",
     match_reasons: nzReasons.length > 0 ? nzReasons : ["Available to all London SMEs"],
     blockers: ["Varies by borough — contact your local energy hub"],
-    action: "Check businessclimatesupport.co.uk or your borough council",
-    url: "https://www.businessclimatesupport.co.uk/",
+    action: "Check businessclimatehub.uk or your borough council",
+    url: "https://businessclimatehub.uk/",
     deadline: "Rolling",
   });
 
