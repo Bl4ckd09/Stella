@@ -27,7 +27,7 @@
     "@anthropic-ai/sdk": "^0.69.0",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@supabase/supabase-js": "^2.45.0",
-    "next": "^16.4.1",
+    "next": "^16.5.3",
     "pg": "^8.13.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
