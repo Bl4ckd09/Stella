@@ -14,3 +14,6 @@ data/BasicCompanyData*.csv
 data/BasicCompanyData*.zip
 data/*.db
 .vercel
+
+# Agent worklogs live outside the repo since 2026-12-17
+WORKLOG.md

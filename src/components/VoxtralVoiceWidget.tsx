@@ -52,6 +52,8 @@ const labels: Record<VoiceState, string> = {
   error: "Try again",
 };
 
+const BROWSER_TEXT_LIMIT = 240;
+
 export default function VoxtralVoiceWidget() {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<VoiceState>("idle");
@@ -62,6 +64,7 @@ export default function VoxtralVoiceWidget() {
 
   const stateRef = useRef<VoiceState>("idle");
   const modeRef = useRef<"gateway" | "browser">("gateway");
+  const pendingTextRef = useRef("");
   const recognitionRef = useRef<BrowserRecognition | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -120,6 +123,7 @@ export default function VoxtralVoiceWidget() {
   }
 
   async function stopSession() {
+    pendingTextRef.current = "";
     modeRef.current = "gateway";
     setMode("gateway");
     transition("idle");
@@ -240,18 +244,30 @@ export default function VoxtralVoiceWidget() {
 
   async function askBrowser(value: string) {
     const spoken = value.trim();
-    if (!spoken) return;
-    recognitionRef.current?.stop();
-    window.speechSynthesis?.cancel();
+    const signal = abortRef.current?.signal;
+    if (!spoken || !signal || signal.aborted || stateRef.current === "thinking") return;
+    if (spoken.length > BROWSER_TEXT_LIMIT) {
+      setPartial("");
+      setReply("Keep your message to 240 characters or less.");
+      return;
+    }
+    const previous = pendingTextRef.current
+      .slice(0, Math.max(0, BROWSER_TEXT_LIMIT - spoken.length - 1)).trimEnd();
+    const query = previous ? `${previous} ${spoken}` : spoken;
     setPartial(spoken);
     transition("thinking");
+    recognitionRef.current?.stop();
+    window.speechSynthesis?.cancel();
     try {
       const response = await fetch("/api/voice/browser", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: spoken }),
+        body: JSON.stringify({ text: query }),
+        signal,
       });
-      const data = await response.json() as { spoken_summary?: string };
+      const data = await response.json() as { spoken_summary?: string; needs_more?: boolean };
+      if (signal.aborted) return;
+      pendingTextRef.current = data.needs_more ? query : "";
       const summary = data.spoken_summary || "I couldn't check that. Try again.";
       setReply(summary);
       setPartial("");
@@ -259,7 +275,7 @@ export default function VoxtralVoiceWidget() {
       const utterance = new SpeechSynthesisUtterance(summary);
       utterance.lang = "en-GB";
       utterance.onend = () => {
-        if (modeRef.current !== "browser" || stateRef.current === "idle") return;
+        if (signal.aborted || stateRef.current !== "speaking") return;
         transition("listening");
         try {
           recognitionRef.current?.start();
@@ -269,6 +285,7 @@ export default function VoxtralVoiceWidget() {
       };
       window.speechSynthesis.speak(utterance);
     } catch {
+      if (signal.aborted) return;
       setReply("I couldn't check that. Try again.");
       transition("listening");
     }
@@ -314,6 +331,7 @@ export default function VoxtralVoiceWidget() {
 
   async function startSession() {
     if (stateRef.current !== "idle" && stateRef.current !== "error") return;
+    pendingTextRef.current = "";
     await cleanupResources();
     setOpen(true);
     transition("connecting");

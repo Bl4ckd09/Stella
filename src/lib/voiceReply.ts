@@ -1,18 +1,20 @@
 import { bizProfile } from "./bizProfile";
 import { boroughContact, logLookup } from "./db";
-import { isPostcode, run, runByName, type BusinessResult } from "./lookup";
+import type { BusinessResult } from "./lookup";
 
 const POSTCODE_RE = /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i;
+const SPOKEN_POSTCODE_RE = /\b([A-Z](?:\s*[A-Z])?\s*\d(?:\s*[A-Z\d])?\s*\d\s*[A-Z]\s*[A-Z])\b/i;
 
 export function parseSpokenQuery(text: string): { name: string; postcode: string } {
   const raw = text.trim();
-  const match = raw.match(POSTCODE_RE);
-  const postcode = match ? match[1].toUpperCase().replace(/\s+/, " ") : "";
+  const match = raw.match(POSTCODE_RE) ?? raw.match(SPOKEN_POSTCODE_RE);
+  const compact = match ? match[1].toUpperCase().replace(/\s+/g, "") : "";
+  const postcode = compact ? `${compact.slice(0, -3)} ${compact.slice(-3)}` : "";
   const withoutPostcode = match
     ? `${raw.slice(0, match.index)} ${raw.slice((match.index ?? 0) + match[0].length)}`
     : raw;
   const name = withoutPostcode
-    .replace(/\b(postcode|please|stella|my business is|business name is)\b/gi, " ")
+    .replace(/\b((?:the\s+)?postcode(?:\s+is)?|please|stella|my business is|business name is)\b/gi, " ")
     .replace(/\b(at|in)\b/gi, " ")
     .replace(/[^a-z0-9&'. -]+/gi, " ")
     .replace(/\s+/g, " ")
@@ -55,43 +57,39 @@ function bestProperty(properties: BusinessResult[]): BusinessResult | undefined 
   )[0];
 }
 
-export async function answerSpokenQuery(text: string): Promise<{ found: boolean; spoken_summary: string }> {
+export async function answerSpokenQuery(text: string): Promise<{ found: boolean; needs_more?: true; spoken_summary: string }> {
   const { name, postcode } = parseSpokenQuery(text);
-  if (!name && !postcode) {
+  if (!name || !postcode) {
     return {
       found: false,
-      spoken_summary: "I didn't catch a business name. Say the business name and postcode again.",
+      needs_more: true,
+      spoken_summary: name
+        ? "Thanks. What's the postcode of the business? That makes sure I find the right property."
+        : "Thanks. And what's the name of the business?",
     };
   }
 
   let biz: BusinessResult | undefined;
   let council: { phone?: string | null } | null = null;
-  if (name && postcode) {
-    const profile = await bizProfile({ name, postcode });
-    if (profile.step === "analysis") {
-      biz = profile.property;
-      council = profile.council;
-    } else if (profile.step === "pick_property") {
-      biz = bestProperty(profile.properties);
-      if (biz) council = await boroughContact((biz.borough ?? "").toLowerCase());
-    }
-  } else {
-    const result = postcode && isPostcode(postcode) ? await run(postcode) : await runByName(name);
-    biz = bestProperty(result.businesses);
+  const profile = await bizProfile({ name, postcode });
+  if (profile.step === "analysis") {
+    biz = profile.property;
+    council = profile.council;
+  } else if (profile.step === "pick_property") {
+    biz = bestProperty(profile.properties);
     if (biz) council = await boroughContact((biz.borough ?? "").toLowerCase());
   }
 
   if (!biz) {
     await logLookup({ channel: "web", query: name, postcode });
-    const who = name || postcode;
     return {
       found: false,
       spoken_summary:
-        `I couldn't find a business rates record for ${who}. ` +
+        `I couldn't find a business rates record for ${name}. ` +
         `Try the registered company name and the premises postcode.`,
     };
   }
 
-  await logLookup({ channel: "web", query: name || biz.name, postcode: biz.postcode, uarn: biz.uarn, result: biz });
+  await logLookup({ channel: "web", query: name, postcode: biz.postcode, uarn: biz.uarn, result: biz });
   return { found: true, spoken_summary: spokenSummary(biz, council) };
 }

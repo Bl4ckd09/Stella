@@ -61,7 +61,7 @@ export default function Home() {
   const [letterLoading, setLetterLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  async function lookup(uarn?: string) {
+  async function lookup(name: string, postcode: string, uarn?: string) {
     setLoading(true);
     setError(null);
     setAnalysis(null);
@@ -86,6 +86,14 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function tryExample() {
+    const name = "Souls Food UK Limited";
+    const postcode = "E17 7JR";
+    setName(name);
+    setPostcode(postcode);
+    void lookup(name, postcode);
   }
 
   async function generateLetter() {
@@ -143,41 +151,48 @@ export default function Home() {
   return (
     <div className="wrap">
       <div className="hero">
-        <h1>Stella</h1>
+        <h1>Rateback</h1>
         <p>
           <span className="big">£317m</span> in Small Business Rate Relief goes unclaimed in London every year.
           Enter your business to see what you can claim.
         </p>
       </div>
 
-      <div className="card">
+      <form className="card" onSubmit={(e) => {
+        e.preventDefault();
+        if (!loading && name && postcode) void lookup(name, postcode);
+      }}>
         <div className="form-row">
           <div className="grow">
-            <label>Business name</label>
+            <label htmlFor="business-name">Business name</label>
             <input
+              id="business-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. The Daily Grind Coffee"
-              onKeyDown={(e) => e.key === "Enter" && lookup()}
             />
           </div>
           <div style={{ flex: "0 1 180px" }}>
-            <label>Postcode</label>
+            <label htmlFor="business-postcode">Postcode</label>
             <input
+              id="business-postcode"
               value={postcode}
               onChange={(e) => setPostcode(e.target.value)}
               placeholder="EC1N 7TE"
-              onKeyDown={(e) => e.key === "Enter" && lookup()}
             />
           </div>
         </div>
-        <div style={{ marginTop: 14 }}>
-          <button className="primary" onClick={() => lookup()} disabled={loading || !name || !postcode}>
+        <div className="lookup-actions">
+          <button type="submit" className="primary" disabled={loading || !name || !postcode}>
             {loading ? "Checking…" : "Check what I can claim"}
           </button>
+          <button type="button" className="ghost" onClick={tryExample} disabled={loading}>
+            Try an example
+          </button>
         </div>
+        <p className="sub example-note">The example is a real London business from public records.</p>
         {error && <p className="error" style={{ marginTop: 12 }}>{error}</p>}
-      </div>
+      </form>
 
       {picker && (
         <div className="card">
@@ -190,7 +205,7 @@ export default function Home() {
                   RV {gbp(pr.rateable_value)} · {pr.sector} · saves {gbp(pr.totals.total_annual_savings)}/yr
                 </div>
               </div>
-              <button className="ghost" onClick={() => lookup(pr.uarn)}>This is mine</button>
+              <button className="ghost" onClick={() => lookup(name, postcode, pr.uarn)}>This is mine</button>
             </div>
           ))}
         </div>
@@ -291,12 +306,30 @@ export default function Home() {
         </>
       )}
 
-      <div className="phone-note">
-        <strong>Prefer to call?</strong> Stella also answers the phone. Call{" "}
-        <a href="tel:+19452155072"><strong>+1&nbsp;945&nbsp;215&nbsp;5072</strong></a>{" "}
-        and just say your business name — the same engine reads back exactly what you can claim. (Powered by an
-        ElevenLabs voice agent.)
-      </div>
+      <section className="card guide">
+        <h2>How it works</h2>
+        <ol>
+          <li><strong>Enter your business.</strong> Type the business name and postcode, or press Start a call and say them.</li>
+          <li><strong>See what you could save.</strong> You get a yearly figure, a backdated estimate and any grants that may fit.</li>
+          <li><strong>Send the letter.</strong> Generate a claim letter, check it, add your name and send it to your council.</li>
+        </ol>
+      </section>
+
+      <section className="card guide">
+        <h2>Who qualifies</h2>
+        <ul>
+          <li>Rateable value of £12,000 or less: usually 100% off your business rates.</li>
+          <li>Between £12,001 and £14,999: a smaller discount that shrinks as the value rises.</li>
+          <li>£15,000 or more: no small business rate relief.</li>
+          <li>You usually need to use only one property. Some businesses with more still qualify.</li>
+          <li>Rateback can&apos;t see your bill. Check whether you already get the relief before you apply.</li>
+        </ul>
+        <h3>Where the numbers come from</h3>
+        <p>
+          Rateable values come from the Valuation Office Agency. Company details come from Companies House. Fixed 2026/27 rules from GOV.UK work out every rate relief figure. AI only writes the letter.{" "}
+          <a href="https://www.gov.uk/apply-for-business-rate-relief/small-business-rate-relief" target="_blank" rel="noreferrer">Read the GOV.UK rules</a>
+        </p>
+      </section>
     </div>
   );
 }

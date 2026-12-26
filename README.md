@@ -1,4 +1,6 @@
-# Stella - Unclaimed Business Money Engine
+# Rateback - Unclaimed Business Money Engine
+
+Formerly Stella, the name it won "Built in London" under. Stella is now the voice agent's name.
 
 Finds unclaimed **Small Business Rate Relief** and grants for London small
 businesses. Three channels share one deterministic engine: web lookup, phone
@@ -167,7 +169,7 @@ the same engine and channels power a live web + phone product:
 
 - **Web** (`/`): owner types business name (+ postcode) → relief + grants + a
   streamed, ready-to-send claim letter.
-- **Browser voice**: owner talks to a Voxtral agent through the web widget.
+- **Browser voice**: owner talks to Stella through the ElevenLabs widget.
 - **Phone**: owner calls an ElevenLabs voice agent and says their business name →
   the agent reads back exactly what they can claim (figures from the engine).
 
@@ -179,7 +181,7 @@ the same engine and channels power a live web + phone product:
 | Engine | **TypeScript** (`src/lib/engines/`) — parity-tested port of the Python original |
 | Data | **Supabase Postgres** (`pg_trgm` fuzzy name search; 311k VOA + 5.6M Companies House rows) |
 | LLM (prose) | **Claude** by default; any OpenAI-compatible endpoint (Modal/Nebius/…) via the tier seam |
-| Browser voice | **Voxtral** STT and TTS with a tool-calling agent |
+| Browser voice | **ElevenLabs** Conversational AI widget |
 | Phone | **ElevenLabs** Conversational AI + **Twilio** |
 
 ### Local development (full product, with data)
@@ -215,8 +217,8 @@ Fill `.env.local` (and the same vars in Vercel → Settings → Env):
 5. **ElevenLabs / Twilio** (voice): `cd elevenlabs && … ./create-agent.sh` then
    `./provision-twilio.sh`. Set `VOICE_TOOL_SECRET` in both Vercel and the
    ElevenLabs tool header.
-6. **Browser voice**: follow `docs/voxtral-voice.md`. Hosted Mistral is the
-   production mode. The self-hosted Modal path remains a non-commercial demo.
+6. **Browser voice**: the widget uses Stella's public ElevenLabs agent by default.
+   Set `NEXT_PUBLIC_ELEVENLABS_AGENT_ID` to use a different public agent.
 7. **Outbound (optional, live)**: `STELLA_LIVE_OUTBOUND=true` + the channel creds
    (ElevenLabs phone-number id, Wassist, Resend). Sandbox-simulated otherwise.
 
@@ -231,7 +233,7 @@ src/lib/             db.ts, lookup.ts, bizProfile.ts, sectors.ts
 src/app/hq/          the Mission Control console
 src/app/api/agents/  tick, dispatch, approve
 src/app/api/         lookup, biz-profile, letter, grant-application, grants, voice-lookup
-src/components/      VoxtralVoiceWidget.tsx
+src/components/      ConvaiWidget.tsx
 voice/               gateway, provider clients, checks, and tests
 supabase/migrations/ 0001_init.sql, 0002_rls.sql
 scripts/             load-voa.ts, load-companies.ts, load-boroughs.ts

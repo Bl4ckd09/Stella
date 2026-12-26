@@ -178,7 +178,7 @@ export function assess(biz: Business): ReliefFinding[] {
       explanation:
         "The City of London has separate billing authority arrangements. " +
         "No national figure is asserted — verify locally.",
-      source: "https://www.cityoflondon.gov.uk/business/business-rates",
+      source: "https://www.cityoflondon.gov.uk/services/business-rates/business-rate-reductions",
     });
   }
 
