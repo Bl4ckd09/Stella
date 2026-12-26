@@ -8,11 +8,25 @@
  *
  * This module is server-only (imported from route handlers and scripts).
  */
+import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 
 let _pool: Pool | null = null;
+let e2eCache: { companies: CompanyRow[]; properties: VoaRow[]; boroughs: BoroughContact[] } | null | undefined;
+
+/** JSON stand-in for Postgres when STELLA_E2E_FIXTURE is set. Unset in normal runs. */
+function e2eFixture() {
+  if (e2eCache !== undefined) return e2eCache;
+  const file = process.env.STELLA_E2E_FIXTURE;
+  if (!file) return (e2eCache = null);
+  e2eCache = JSON.parse(readFileSync(file, "utf8"));
+  return e2eCache;
+}
 
 export function pool(): Pool {
+  if (process.env.STELLA_E2E_FIXTURE) {
+    throw new Error("STELLA_E2E_FIXTURE is set — refusing Postgres");
+  }
   if (_pool) return _pool;
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -48,6 +62,13 @@ export interface VoaRow {
 
 /** All VOA properties at a postcode (exact, normalised). */
 export async function voaByPostcode(postcode: string): Promise<VoaRow[]> {
+  const fix = e2eFixture();
+  if (fix) {
+    const want = normPostcode(postcode);
+    return fix.properties
+      .filter((p) => normPostcode(p.postcode ?? "") === want)
+      .sort((a, b) => a.rateable_value - b.rateable_value);
+  }
   const { rows } = await pool().query<VoaRow>(
     `select uarn, ba_code, borough, desc_code, desc_text, sector,
             rateable_value, composite, address, postcode, scat
@@ -72,6 +93,15 @@ export interface CompanyRow {
 
 /** Companies House records at a postcode. */
 export async function companiesByPostcode(postcode: string, activeOnly = false): Promise<CompanyRow[]> {
+  const fix = e2eFixture();
+  if (fix) {
+    const want = normPostcode(postcode);
+    return fix.companies.filter((c) => {
+      if (normPostcode(c.postcode ?? "") !== want) return false;
+      if (activeOnly && c.status !== "active") return false;
+      return true;
+    });
+  }
   const params: unknown[] = [normPostcode(postcode)];
   let sql = `select company_number, name, postcode, status, date_of_creation, sic1, sic2, address
                from companies_house
@@ -88,6 +118,16 @@ export async function companiesByPostcode(postcode: string, activeOnly = false):
 export async function companiesByName(name: string, limit = 10): Promise<(CompanyRow & { similarity: number })[]> {
   const q = name.trim();
   if (!q) return [];
+  const fix = e2eFixture();
+  if (fix) {
+    // ponytail: substring match, not pg_trgm. Swap if the fixture grows past a few rows.
+    const nq = q.toLowerCase();
+    return fix.companies
+      .filter((c) => c.name.toLowerCase().includes(nq) || nq.includes(c.name.toLowerCase()))
+      .map((c) => ({ ...c, similarity: c.name.toLowerCase() === nq ? 1 : 0.6 }))
+      .sort((a, b) => b.similarity - a.similarity)
+      .slice(0, limit);
+  }
   const { rows } = await pool().query<CompanyRow & { similarity: number }>(
     `select company_number, name, postcode, status, date_of_creation, sic1, sic2, address,
             similarity(name, $1) as similarity
@@ -108,6 +148,11 @@ export interface BoroughContact {
 }
 
 export async function boroughContact(borough: string): Promise<BoroughContact | null> {
+  const fix = e2eFixture();
+  if (fix) {
+    const want = borough.trim().toLowerCase();
+    return fix.boroughs.find((b) => b.borough.trim().toLowerCase() === want) ?? null;
+  }
   const { rows } = await pool().query<BoroughContact>(
     `select borough, apply_url, email, phone from borough_contacts where borough = $1`,
     [borough.trim().toLowerCase()],
@@ -123,6 +168,7 @@ export async function logLookup(entry: {
   uarn?: string;
   result?: unknown;
 }): Promise<void> {
+  if (process.env.STELLA_E2E_FIXTURE) return;
   try {
     await pool().query(
       `insert into lookups (channel, query, postcode, uarn, result)
